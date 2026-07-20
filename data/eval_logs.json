@@ -1,0 +1,26 @@
+[
+  {"timestamp": "2026-07-02T09:00:01Z", "message": "ERROR Database connection pool exhausted: could not acquire connection within 5000 ms request_id=req-ev01aa", "log_group": "/app/checkout", "log_stream": "web-1"},
+  {"timestamp": "2026-07-02T09:00:04Z", "message": "ERROR Database connection pool exhausted: could not acquire connection within 5000 ms request_id=req-ev02bb", "log_group": "/app/checkout", "log_stream": "web-2"},
+
+  {"timestamp": "2026-07-02T09:30:10Z", "message": "ERROR Payment gateway timeout after 30 s calling https://gateway.example.com/charge trace_id=trace-ev03cc", "log_group": "/app/payments", "log_stream": "pay-1"},
+  {"timestamp": "2026-07-02T09:30:41Z", "message": "ERROR Payment gateway timeout after 30 s calling https://gateway.example.com/charge trace_id=trace-ev04dd", "log_group": "/app/payments", "log_stream": "pay-2"},
+
+  {"timestamp": "2026-07-02T10:15:00Z", "message": "ERROR java.lang.OutOfMemoryError: Java heap space in OrderExportJob batch=447", "log_group": "/app/batch", "log_stream": "batch-1"},
+  {"timestamp": "2026-07-02T10:15:02Z", "message": "ERROR java.lang.OutOfMemoryError: Java heap space in OrderExportJob batch=448", "log_group": "/app/batch", "log_stream": "batch-1"},
+
+  {"timestamp": "2026-07-02T11:05:00Z", "message": "ERROR No space left on device: failed to write /var/data/uploads/img_2231.png", "log_group": "/app/uploads", "log_stream": "up-1"},
+  {"timestamp": "2026-07-02T11:05:30Z", "message": "ERROR No space left on device: failed to write /var/data/uploads/img_2232.png", "log_group": "/app/uploads", "log_stream": "up-1"},
+
+  {"timestamp": "2026-07-02T12:40:00Z", "message": "ERROR TLS certificate verification failed for internal-api.example.com: certificate has expired", "log_group": "/app/gateway", "log_stream": "gw-1"},
+  {"timestamp": "2026-07-02T12:40:05Z", "message": "ERROR TLS certificate verification failed for internal-api.example.com: certificate has expired", "log_group": "/app/gateway", "log_stream": "gw-2"},
+
+  {"timestamp": "2026-07-02T13:20:00Z", "message": "ERROR NullPointerException at CartService.applyDiscount(CartService.java:88) request_id=req-ev05ee", "log_group": "/app/checkout", "log_stream": "web-1"},
+  {"timestamp": "2026-07-02T13:20:12Z", "message": "ERROR NullPointerException at CartService.applyDiscount(CartService.java:88) request_id=req-ev06ff", "log_group": "/app/checkout", "log_stream": "web-3"},
+
+  {"timestamp": "2026-07-02T14:00:00Z", "message": "ERROR Kafka consumer group rebalance failed: session timed out after 45000 ms group=order-events", "log_group": "/app/events", "log_stream": "ev-1"},
+  {"timestamp": "2026-07-02T14:00:20Z", "message": "ERROR Kafka consumer group rebalance failed: session timed out after 45000 ms group=order-events", "log_group": "/app/events", "log_stream": "ev-1"},
+
+  {"timestamp": "2026-07-02T09:00:02Z", "message": "INFO Retrying checkout request_id=req-ev01aa", "log_group": "/app/checkout", "log_stream": "web-1"},
+  {"timestamp": "2026-07-02T10:14:55Z", "message": "INFO OrderExportJob starting batch=447 rows=1200000", "log_group": "/app/batch", "log_stream": "batch-1"},
+  {"timestamp": "2026-07-02T12:39:58Z", "message": "INFO Refreshing upstream connection pool for internal-api.example.com", "log_group": "/app/gateway", "log_stream": "gw-1"}
+]

@@ -1,0 +1,30 @@
+[
+  {
+    "query": "ERROR could not get a DB connection from the pool, checkout requests hanging",
+    "relevant_signature_contains": "connection pool exhausted"
+  },
+  {
+    "query": "ERROR payment provider not responding, charge call exceeds 30 seconds",
+    "relevant_signature_contains": "Payment gateway timeout"
+  },
+  {
+    "query": "ERROR export job crashed with OutOfMemoryError heap space",
+    "relevant_signature_contains": "OutOfMemoryError"
+  },
+  {
+    "query": "ERROR disk full, cannot write uploaded images to /var/data",
+    "relevant_signature_contains": "No space left on device"
+  },
+  {
+    "query": "ERROR SSL cert expired for internal API, handshake failing",
+    "relevant_signature_contains": "certificate verification failed"
+  },
+  {
+    "query": "ERROR NPE in CartService when applying a discount code",
+    "relevant_signature_contains": "NullPointerException"
+  },
+  {
+    "query": "ERROR kafka consumers keep rebalancing, order-events group session timeout",
+    "relevant_signature_contains": "rebalance failed"
+  }
+]
