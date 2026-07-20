@@ -1,0 +1,22 @@
+[
+  {"timestamp": "2026-07-01T12:00:01Z", "message": "INFO Starting checkout for order 8841 request_id=req-a1b2c3d4", "log_group": "/app/checkout", "log_stream": "web-1"},
+  {"timestamp": "2026-07-01T12:00:02Z", "message": "INFO Reserving inventory for order 8841 request_id=req-a1b2c3d4", "log_group": "/app/checkout", "log_stream": "web-1"},
+  {"timestamp": "2026-07-01T12:00:03Z", "message": "ERROR Database connection pool exhausted: could not acquire connection within 5000 ms request_id=req-a1b2c3d4", "log_group": "/app/checkout", "log_stream": "web-1"},
+  {"timestamp": "2026-07-01T12:00:04Z", "message": "ERROR Database connection pool exhausted: could not acquire connection within 5000 ms request_id=req-e5f6a7b8", "log_group": "/app/checkout", "log_stream": "web-2"},
+  {"timestamp": "2026-07-01T12:00:05Z", "message": "INFO Retrying payment capture request_id=req-e5f6a7b8", "log_group": "/app/checkout", "log_stream": "web-2"},
+  {"timestamp": "2026-07-01T12:00:07Z", "message": "ERROR Database connection pool exhausted: could not acquire connection within 5000 ms request_id=req-c9d0e1f2", "log_group": "/app/checkout", "log_stream": "web-1"},
+
+  {"timestamp": "2026-07-01T12:30:00Z", "message": "INFO Nightly cache warmup complete in 3200 ms", "log_group": "/app/checkout", "log_stream": "web-1"},
+
+  {"timestamp": "2026-07-01T14:15:00Z", "message": "INFO Starting checkout for order 9102 request_id=req-11aa22bb", "log_group": "/app/checkout", "log_stream": "web-3"},
+  {"timestamp": "2026-07-01T14:15:02Z", "message": "ERROR Database connection pool exhausted: could not acquire connection within 5000 ms request_id=req-11aa22bb", "log_group": "/app/checkout", "log_stream": "web-3"},
+  {"timestamp": "2026-07-01T14:15:03Z", "message": "ERROR Database connection pool exhausted: could not acquire connection within 5000 ms request_id=req-33cc44dd", "log_group": "/app/checkout", "log_stream": "web-3"},
+
+  {"timestamp": "2026-07-01T14:20:00Z", "message": "INFO Payment service heartbeat ok latency=45 ms", "log_group": "/app/payments", "log_stream": "pay-1"},
+  {"timestamp": "2026-07-01T14:21:10Z", "message": "INFO Capturing payment for order 9102 trace_id=trace-9f8e7d6c", "log_group": "/app/payments", "log_stream": "pay-1"},
+  {"timestamp": "2026-07-01T14:21:12Z", "message": "ERROR Payment gateway timeout after 30 s calling https://gateway.example.com/charge trace_id=trace-9f8e7d6c", "log_group": "/app/payments", "log_stream": "pay-1"},
+  {"timestamp": "2026-07-01T14:21:45Z", "message": "ERROR Payment gateway timeout after 30 s calling https://gateway.example.com/charge trace_id=trace-5a4b3c2d", "log_group": "/app/payments", "log_stream": "pay-2"},
+  {"timestamp": "2026-07-01T14:22:01Z", "message": "WARN Circuit breaker OPEN for payment-gateway after 2 consecutive failures", "log_group": "/app/payments", "log_stream": "pay-1"},
+
+  {"timestamp": "2026-07-01T15:00:00Z", "message": "INFO Deploy finished: checkout v2.14.1", "log_group": "/app/checkout", "log_stream": "web-1"}
+]
