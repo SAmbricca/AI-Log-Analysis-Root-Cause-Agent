@@ -8,6 +8,22 @@ live CloudWatch data as a tool call.
 See [CLAUDE.md](CLAUDE.md) for architecture and conventions, and
 [BUILD_LOG.md](BUILD_LOG.md) for what's been built so far.
 
+## Demo
+
+![AI Log-Analysis agent: incident ingestion, semantic root-cause retrieval, and evaluation against a keyword baseline](docs/demo.gif)
+
+Three acts: ingest CloudWatch logs into normalized incidents → diagnose a new
+error written in plain English (two past incidents both say "connection pool
+exhausted"; it picks the right one at 0.70 and ranks the near-duplicate second)
+→ prove retrieval beats keyword search on a labeled benchmark.
+
+Reproduce it yourself with [demo.ps1](demo.ps1):
+
+```powershell
+.\demo.ps1 -Warm     # once, off-camera: caches the embedding model + store
+.\demo.ps1           # the walkthrough (use -Pause 4 to slow it down)
+```
+
 ## Status
 
 Phases 0–6 complete (core pipeline + retrieval evaluation harness). Cost policy: free-first — sample log data instead
