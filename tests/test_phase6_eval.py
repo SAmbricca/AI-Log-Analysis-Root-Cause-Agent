@@ -15,6 +15,7 @@ from logrca.evaluation import (
     QueryResult,
     load_eval_queries,
     run_eval,
+    run_lexical_eval,
 )
 from logrca.ingestion import SampleLogSource
 from logrca.pipeline import index_events
@@ -66,7 +67,8 @@ def test_relevance_match_is_case_insensitive():
 
 def test_eval_dataset_files_load():
     queries = load_eval_queries(DATA / "eval_queries.json")
-    assert len(queries) == 7
+    # Hardened set: keyword-overlap + paraphrase queries, not just easy ones.
+    assert len(queries) >= 15
     events = list(SampleLogSource(DATA / "eval_logs.json").fetch())
     assert len(events) > 0
 
@@ -85,7 +87,7 @@ def test_real_model_eval_meets_quality_floor(tmp_path):
     store = ChromaIncidentStore(persist_dir=tmp_path / "chroma", collection="eval6")
     events = list(SampleLogSource(DATA / "eval_logs.json").fetch())
     incidents = index_events(events, embedder, store)
-    assert len(incidents) == 7  # one per error type in the eval corpus
+    assert len(incidents) >= 10  # distinct error types in the eval corpus
 
     queries = load_eval_queries(DATA / "eval_queries.json")
     report = run_eval(queries, embedder, store, k=5)
@@ -93,3 +95,26 @@ def test_real_model_eval_meets_quality_floor(tmp_path):
     assert report.hit_at_k == 1.0            # every query finds its incident in top 5
     assert report.hit_at_1 >= 0.85           # nearly all rank it #1
     assert report.mrr >= 0.9
+
+
+@pytest.mark.slow
+def test_semantic_beats_keyword_baseline(tmp_path):
+    """The benchmark must be hard enough that semantic search actually wins.
+
+    If this ever fails because the baseline ties, the dataset has gone stale
+    (too easy) — not that the model got better. Guards against reporting a
+    meaningless metric on a saturated set.
+    """
+    from logrca.embedding import SentenceTransformerEmbedder
+
+    embedder = SentenceTransformerEmbedder()
+    store = ChromaIncidentStore(persist_dir=tmp_path / "chroma", collection="eval6b")
+    events = list(SampleLogSource(DATA / "eval_logs.json").fetch())
+    incidents = index_events(events, embedder, store)
+    queries = load_eval_queries(DATA / "eval_queries.json")
+
+    semantic = run_eval(queries, embedder, store, k=5)
+    baseline = run_lexical_eval(queries, incidents, k=5)
+
+    assert semantic.hit_at_1 > baseline.hit_at_1
+    assert semantic.mrr > baseline.mrr

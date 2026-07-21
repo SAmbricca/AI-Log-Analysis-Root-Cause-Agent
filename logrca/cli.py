@@ -147,7 +147,7 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
     import tempfile
 
     from .embedding import SentenceTransformerEmbedder
-    from .evaluation import load_eval_queries, run_eval
+    from .evaluation import load_eval_queries, run_eval, run_lexical_eval
     from .pipeline import index_events
     from .store import ChromaIncidentStore
 
@@ -164,9 +164,17 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
         print(f"queries:     {len(queries)}   (k={args.k})\n")
 
         report = run_eval(queries, embedder, store, k=args.k)
+        baseline = run_lexical_eval(queries, incidents, k=args.k) if args.baseline else None
 
     print(f"hit@1: {report.hit_at_1:.2f}   hit@{report.k}: {report.hit_at_k:.2f}"
           f"   MRR: {report.mrr:.2f}\n")
+    if baseline is not None:
+        print(f"  keyword baseline : hit@1 {baseline.hit_at_1:.2f}   "
+              f"hit@{baseline.k} {baseline.hit_at_k:.2f}   MRR {baseline.mrr:.2f}")
+        print(f"  semantic         : hit@1 {report.hit_at_1:.2f}   "
+              f"hit@{report.k} {report.hit_at_k:.2f}   MRR {report.mrr:.2f}")
+        print(f"  delta            : hit@1 {report.hit_at_1 - baseline.hit_at_1:+.2f}   "
+              f"MRR {report.mrr - baseline.mrr:+.2f}\n")
     for r in report.results:
         mark = "OK " if r.first_relevant_rank == 1 else (
             f"@{r.first_relevant_rank} " if r.first_relevant_rank else "MISS")
@@ -233,6 +241,8 @@ def main(argv: list[str] | None = None) -> int:
     p_eval.add_argument("--queries", default="data/eval_queries.json",
                         help="labeled queries JSON (default data/eval_queries.json)")
     p_eval.add_argument("-k", type=int, default=5, help="retrieval depth to evaluate (default 5)")
+    p_eval.add_argument("--baseline", action="store_true",
+                        help="also score a keyword-overlap baseline and report the delta")
     p_eval.add_argument("--model", help="sentence-transformers model name (default from env)")
     p_eval.add_argument("--min-hit-rate", type=float, default=0.0,
                         help="exit non-zero if hit@k falls below this (CI gate, default 0.0)")

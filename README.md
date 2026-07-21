@@ -259,32 +259,50 @@ against regressions (e.g. when swapping the embedding model for a bigger one).
 How it works, step by step:
 
 1. **A labeled dataset** ([data/eval_logs.json](data/eval_logs.json) +
-   [data/eval_queries.json](data/eval_queries.json)): a corpus of 7 distinct
+   [data/eval_queries.json](data/eval_queries.json)): a corpus of 12 distinct
    incident types (DB pool, payment timeout, OOM, disk full, expired TLS cert,
-   NPE, Kafka rebalance) and 7 *paraphrased* queries — each worded differently
-   from the logs ("disk full, cannot write uploaded images" vs "No space left
-   on device") and labeled with a substring the relevant incident's signature
-   must contain. Substring labels survive re-grouping/re-indexing, unlike
-   hard-coded incident ids.
+   NPE, Kafka rebalance, Redis pool, image-resizer OOM, upstream timeout, expired
+   OAuth token, disk quota) and 18 queries. The set is deliberately *hard*: it
+   mixes **near-duplicate** incidents that share vocabulary but have different
+   root causes (DB pool vs Redis pool; two different OOMs) and **paraphrased**
+   queries with almost no keyword overlap ("shoppers cannot complete purchases,
+   the card processor never answers" vs "Payment gateway timeout"). Each query
+   is labeled with a substring the relevant incident's signature must contain, so
+   labels survive re-grouping/re-indexing, unlike hard-coded incident ids.
 2. **Standard IR metrics** ([logrca/evaluation.py](logrca/evaluation.py)):
    `run_eval()` runs every query through the normal retrieval path and scores
    the ranking — **hit@1** (top hit is relevant), **hit@k** (any relevant hit
    in top k), **MRR** (mean reciprocal rank of the first relevant hit). A
    `misses()` helper lists the queries worth debugging.
-3. **A self-contained CLI** — `python -m logrca evaluate` indexes the eval
+3. **A keyword-search baseline** (`run_lexical_eval()`): the same queries scored
+   by token-overlap (Jaccard) — roughly what grep-style log search gives you.
+   Without a baseline, a bare "hit@1 = 1.00" proves nothing; the baseline is what
+   makes the semantic result meaningful.
+4. **A self-contained CLI** — `python -m logrca evaluate` indexes the eval
    corpus into a *throwaway* temp store (your real index stays clean), runs
-   all queries, and prints a per-query scorecard. `--min-hit-rate 0.9` makes
-   it exit non-zero when quality drops, so it can gate CI.
+   all queries, and prints a per-query scorecard. Add `--baseline` to print the
+   keyword-vs-semantic delta; `--min-hit-rate 0.9` makes it exit non-zero when
+   quality drops, so it can gate CI.
 
 Try it:
 
 ```bash
-python -m logrca evaluate
+python -m logrca evaluate --baseline
 ```
 
-Current score with the default MiniLM model: **hit@1 = 1.00, MRR = 1.00** —
-all 7 paraphrased queries rank their incident first. A `slow` pytest enforces
-a quality floor (hit@5 = 1.0, hit@1 ≥ 0.85) as a permanent regression guard.
+Current results with the default MiniLM model on the 18-query hardened set:
+
+| Retrieval        | hit@1 | hit@5 | MRR  |
+|------------------|-------|-------|------|
+| Keyword baseline | 0.72  | 1.00  | 0.83 |
+| **Semantic**     | **1.00** | **1.00** | **1.00** |
+
+Semantic retrieval ranks every incident first (**+0.28 hit@1** over keyword
+matching), and wins precisely on the paraphrased queries where lexical overlap
+drops to zero. Two `slow` pytests lock this in: one enforces a quality floor
+(hit@5 = 1.0, hit@1 ≥ 0.85), and one asserts semantic must *beat* the baseline —
+so if the dataset ever becomes too easy (baseline ties), the test fails and tells
+you the benchmark went stale.
 
 Bonus: building the eval corpus immediately caught a real normalization bug —
 `img_2231.png` didn't normalize (regex word-boundary issue), so identical

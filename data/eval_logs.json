@@ -20,6 +20,21 @@
   {"timestamp": "2026-07-02T14:00:00Z", "message": "ERROR Kafka consumer group rebalance failed: session timed out after 45000 ms group=order-events", "log_group": "/app/events", "log_stream": "ev-1"},
   {"timestamp": "2026-07-02T14:00:20Z", "message": "ERROR Kafka consumer group rebalance failed: session timed out after 45000 ms group=order-events", "log_group": "/app/events", "log_stream": "ev-1"},
 
+  {"timestamp": "2026-07-02T15:10:00Z", "message": "ERROR Redis connection pool exhausted: no free connection after 2000 ms request_id=req-ev10aa", "log_group": "/app/cache", "log_stream": "cache-1"},
+  {"timestamp": "2026-07-02T15:10:03Z", "message": "ERROR Redis connection pool exhausted: no free connection after 2000 ms request_id=req-ev11bb", "log_group": "/app/cache", "log_stream": "cache-2"},
+
+  {"timestamp": "2026-07-02T15:40:00Z", "message": "ERROR java.lang.OutOfMemoryError: Java heap space in ImageResizer thumbnail=9931", "log_group": "/app/media", "log_stream": "media-1"},
+  {"timestamp": "2026-07-02T15:40:06Z", "message": "ERROR java.lang.OutOfMemoryError: Java heap space in ImageResizer thumbnail=9932", "log_group": "/app/media", "log_stream": "media-1"},
+
+  {"timestamp": "2026-07-02T16:05:00Z", "message": "ERROR Upstream read timeout after 15 s calling inventory-service /v1/stock trace_id=trace-ev12cc", "log_group": "/app/orders", "log_stream": "ord-1"},
+  {"timestamp": "2026-07-02T16:05:18Z", "message": "ERROR Upstream read timeout after 15 s calling inventory-service /v1/stock trace_id=trace-ev13dd", "log_group": "/app/orders", "log_stream": "ord-2"},
+
+  {"timestamp": "2026-07-02T16:30:00Z", "message": "ERROR OAuth access token expired for session, JWT signature no longer valid request_id=req-ev14ee", "log_group": "/app/auth", "log_stream": "auth-1"},
+  {"timestamp": "2026-07-02T16:30:09Z", "message": "ERROR OAuth access token expired for session, JWT signature no longer valid request_id=req-ev15ff", "log_group": "/app/auth", "log_stream": "auth-2"},
+
+  {"timestamp": "2026-07-02T17:00:00Z", "message": "ERROR Disk quota exceeded writing audit log segment /var/audit/seg_881.log", "log_group": "/app/audit", "log_stream": "aud-1"},
+  {"timestamp": "2026-07-02T17:00:25Z", "message": "ERROR Disk quota exceeded writing audit log segment /var/audit/seg_882.log", "log_group": "/app/audit", "log_stream": "aud-1"},
+
   {"timestamp": "2026-07-02T09:00:02Z", "message": "INFO Retrying checkout request_id=req-ev01aa", "log_group": "/app/checkout", "log_stream": "web-1"},
   {"timestamp": "2026-07-02T10:14:55Z", "message": "INFO OrderExportJob starting batch=447 rows=1200000", "log_group": "/app/batch", "log_stream": "batch-1"},
   {"timestamp": "2026-07-02T12:39:58Z", "message": "INFO Refreshing upstream connection pool for internal-api.example.com", "log_group": "/app/gateway", "log_stream": "gw-1"}

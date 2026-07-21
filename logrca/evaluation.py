@@ -16,10 +16,12 @@ Run via: python -m logrca evaluate
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from .embedding import Embedder
+from .ingestion.models import IncidentDoc
 from .retrieval import search_similar
 from .store.base import IncidentStore
 
@@ -102,6 +104,63 @@ def run_eval(
                 first_relevant_rank=first_relevant,
                 top_signature=(top.metadata.get("signature", "") if top else ""),
                 top_score=(top.score if top else 0.0),
+            )
+        )
+    return report
+
+
+# --- keyword-search baseline -------------------------------------------------
+#
+# Semantic scores mean nothing on their own: if plain keyword matching ties them,
+# the benchmark is too easy to prove the embeddings are earning their keep. This
+# baseline is the reference point — roughly what grep-style log search gives you.
+
+_TOKEN_RE = re.compile(r"[a-z0-9]+")
+
+_STOPWORDS = frozenset({
+    "error", "the", "a", "an", "to", "in", "on", "of", "for", "with", "and",
+    "is", "are", "was", "were", "from", "at", "by", "it", "not", "cannot",
+    "could", "keep", "keeps", "when", "applying",
+})
+
+
+def _tokens(text: str) -> set[str]:
+    return {t for t in _TOKEN_RE.findall(text.lower()) if len(t) > 2 and t not in _STOPWORDS}
+
+
+def _jaccard(a: set[str], b: set[str]) -> float:
+    union = a | b
+    return len(a & b) / len(union) if union else 0.0
+
+
+def run_lexical_eval(
+    queries: list[EvalQuery],
+    incidents: list[IncidentDoc],
+    k: int = 5,
+) -> EvalReport:
+    """Score a keyword-overlap baseline on the same labeled set as run_eval.
+
+    Ranks incidents by Jaccard token overlap between query and incident text,
+    so semantic results can be reported as a delta over keyword search rather
+    than as a bare number.
+    """
+    corpus = [(inc.signature, _tokens(inc.to_text())) for inc in incidents]
+    report = EvalReport(k=k)
+    for eq in queries:
+        qt = _tokens(eq.query)
+        ranked = sorted(
+            ((_jaccard(qt, ct), sig) for sig, ct in corpus), key=lambda x: -x[0]
+        )[:k]
+        first_relevant = next(
+            (rank for rank, (_, sig) in enumerate(ranked, 1) if eq.is_relevant(sig)), None
+        )
+        top_score, top_sig = ranked[0] if ranked else (0.0, "")
+        report.results.append(
+            QueryResult(
+                query=eq,
+                first_relevant_rank=first_relevant,
+                top_signature=top_sig,
+                top_score=top_score,
             )
         )
     return report
