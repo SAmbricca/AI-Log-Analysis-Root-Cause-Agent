@@ -29,10 +29,22 @@ class SentenceTransformerEmbedder:
 
     def _load(self):
         if self._model is None:
+            # Keep HF Hub noise out of CLI output: no telemetry pings, no
+            # progress bars (their \r overwrites our own stdout lines).
+            os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+            os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
+            os.environ.setdefault("TRANSFORMERS_VERBOSITY", "error")
+
             # Lazy: importing sentence_transformers pulls in torch (~seconds).
             from sentence_transformers import SentenceTransformer
 
-            self._model = SentenceTransformer(self.model_name)
+            try:
+                # Cached model: load fully offline — no network round-trip, no
+                # "unauthenticated requests to the HF Hub" warning.
+                self._model = SentenceTransformer(self.model_name, local_files_only=True)
+            except Exception:
+                # First run only: download from the Hub.
+                self._model = SentenceTransformer(self.model_name)
         return self._model
 
     def encode(self, texts: list[str]) -> list[list[float]]:
