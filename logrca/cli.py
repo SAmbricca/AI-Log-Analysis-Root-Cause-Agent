@@ -24,6 +24,43 @@ def _parse_ts(value: str) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
+# --- output formatting (ASCII only: Windows consoles garble fancy glyphs) ----
+
+WIDTH = 74
+
+
+def _header(title: str, subtitle: str) -> None:
+    print("=" * WIDTH)
+    print(f" {title} | {subtitle}")
+    print("=" * WIDTH)
+
+
+def _when(start: datetime, end: datetime) -> str:
+    """'2026-07-01 12:00:03 -> 12:00:07 UTC, lasted 4s' (short end if same day)."""
+    secs = max(0, int((end - start).total_seconds()))
+    lasted = f"{secs}s" if secs < 120 else f"{secs // 60}min {secs % 60}s"
+    end_fmt = "%H:%M:%S" if start.date() == end.date() else "%Y-%m-%d %H:%M:%S"
+    return (f"{start.strftime('%Y-%m-%d %H:%M:%S')} -> "
+            f"{end.strftime(end_fmt)} UTC, lasted {lasted}")
+
+
+def _when_iso(start_iso: str, end_iso: str) -> str:
+    return _when(datetime.fromisoformat(start_iso), datetime.fromisoformat(end_iso))
+
+
+def _similarity(score: float) -> str:
+    """'0.70 [#######...] strong match' - a bar plus a plain-words verdict."""
+    filled = max(0, min(10, round(score * 10)))
+    bar = "#" * filled + "." * (10 - filled)
+    if score >= 0.6:
+        label = "strong match"
+    elif score >= 0.4:
+        label = "possible match"
+    else:
+        label = "weak match"
+    return f"{score:.2f} [{bar}] {label}"
+
+
 def _fetch_events(args: argparse.Namespace) -> list | None:
     """Build the right LogSource from CLI args and fetch events (None on error)."""
     if args.sample:
@@ -52,17 +89,21 @@ def cmd_ingest(args: argparse.Namespace) -> int:
         return 2
     incidents = group_into_incidents(events)
 
-    print(f"events: {len(events)}  ->  incidents: {len(incidents)}\n")
-    for inc in incidents:
-        print(f"[{inc.incident_id}] {inc.title}")
-        print(f"  log_group: {inc.log_group}")
-        print(f"  window:    {inc.started_at.isoformat()} -> {inc.ended_at.isoformat()}")
-        print(f"  errors:    {inc.error_count}   context: {len(inc.context_events)}"
-              f"   request_ids: {inc.request_ids or '-'}")
+    _header("INGEST", "group raw log lines into incidents (nothing is stored yet)")
+    print(f" Read {len(events)} log events -> found {len(incidents)} distinct incidents\n")
+    for n, inc in enumerate(incidents, 1):
+        print(f" INCIDENT {n} of {len(incidents)}   (id {inc.incident_id})")
+        print(f"   What happened : {inc.title}")
+        print(f"   Where         : {inc.log_group}")
+        print(f"   When          : {_when(inc.started_at, inc.ended_at)}")
+        print(f"   Size          : {inc.error_count} error lines"
+              f" + {len(inc.context_events)} context lines")
+        if inc.request_ids:
+            print(f"   Affected reqs : {', '.join(inc.request_ids[:5])}")
         if args.verbose:
-            print("  --- embedded text ---")
+            print("   Text that would be embedded:")
             for line in inc.to_text().splitlines():
-                print(f"  | {line}")
+                print(f"   | {line}")
         print()
     return 0
 
@@ -81,10 +122,13 @@ def cmd_index(args: argparse.Namespace) -> int:
     store = ChromaIncidentStore(persist_dir=args.chroma_dir)
     incidents = index_events(events, embedder, store)
 
-    print(f"events: {len(events)}  ->  incidents indexed: {len(incidents)}")
-    for inc in incidents:
-        print(f"  [{inc.incident_id}] {inc.title}")
-    print(f"\nstore: {store.persist_dir}  total incidents in collection: {store.count()}")
+    _header("INDEX", "convert incidents to embeddings and save them in the vector store")
+    print(f" Read {len(events)} log events -> {len(incidents)} incidents embedded and stored\n")
+    for n, inc in enumerate(incidents, 1):
+        print(f"  {n:>2}. {inc.title}   ({inc.log_group})")
+    print(f"\n Store location : {store.persist_dir}")
+    print(f" Store now holds: {store.count()} incidents"
+          " (re-running updates them, never duplicates)")
     return 0
 
 
@@ -99,20 +143,26 @@ def cmd_search(args: argparse.Namespace) -> int:
         args.error, embedder, store, k=args.k, min_score=args.min_score
     )
 
-    print(f"query:      {result.query}")
-    print(f"normalized: {result.normalized}")
-    print(f"hits:       {len(result.hits)} (of {store.count()} stored incidents)\n")
+    _header("SEARCH", "find past incidents that look like this new error")
+    print(f" Your error   : {result.query}")
+    print(f" Normalized to: {result.normalized}")
+    if not result.hits:
+        print(f"\n No similar incidents found (searched {store.count()} stored incidents).")
+        print(" This may be a new failure mode never seen before.")
+        return 0
+    print(f"\n Top {len(result.hits)} of {store.count()} stored incidents,"
+          " most similar first:\n")
     for rank, hit in enumerate(result.hits, 1):
         meta = hit.metadata
-        print(f"#{rank}  score={hit.score:.3f}  [{hit.incident_id}]")
-        print(f"    {meta['title']}")
-        print(f"    log_group: {meta['log_group']}   errors: {meta['error_count']}"
-              f"   window: {meta['started_at']} -> {meta['ended_at']}")
+        print(f" #{rank}  similarity {_similarity(hit.score)}")
+        print(f"     {meta['title']}")
+        print(f"     where {meta['log_group']} | {meta['error_count']} errors"
+              f" | {_when_iso(meta['started_at'], meta['ended_at'])}")
         if meta.get("resolution"):
-            print(f"    resolution: {meta['resolution']}")
+            print(f"     how it was fixed before: {meta['resolution']}")
         if args.verbose:
             for line in hit.text.splitlines():
-                print(f"    | {line}")
+                print(f"     | {line}")
         print()
     return 0
 
@@ -135,10 +185,13 @@ def cmd_rca(args: argparse.Namespace) -> int:
         args.error, embedder, store, drafter, k=args.k, min_score=args.min_score
     )
     if args.show_prompt:
-        print("=" * 30, "RAG PROMPT", "=" * 30)
+        _header("RAG PROMPT", "the exact context sent to the drafting backend")
         print(draft.prompt)
-        print("=" * 72, "\n")
-    print(f"backend: {draft.backend}\n")
+        print("=" * WIDTH, "\n")
+    _header("ROOT-CAUSE ANALYSIS (draft)",
+            f"backend: {draft.backend}" +
+            (" - free, no LLM" if draft.backend == "template" else ""))
+    print()
     print(draft.text)
     return 0
 
@@ -160,28 +213,37 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
         store = ChromaIncidentStore(persist_dir=tmp, collection="evaluation")
         events = list(SampleLogSource(args.sample).fetch())
         incidents = index_events(events, embedder, store)
-        print(f"eval corpus: {len(events)} events -> {len(incidents)} incidents indexed")
-        print(f"queries:     {len(queries)}   (k={args.k})\n")
+        _header("EVALUATE", "score retrieval quality on a labeled benchmark")
+        print(f" Test setup: {len(incidents)} known incidents in a scratch store,"
+              f" {len(queries)} test questions.")
+        print(f" Each question is a re-worded error; a result counts if the right"
+              f" incident\n appears in the top {args.k}.\n")
 
         report = run_eval(queries, embedder, store, k=args.k)
         baseline = run_lexical_eval(queries, incidents, k=args.k) if args.baseline else None
 
-    print(f"hit@1: {report.hit_at_1:.2f}   hit@{report.k}: {report.hit_at_k:.2f}"
-          f"   MRR: {report.mrr:.2f}\n")
+    print(" SCORES (1.00 = perfect)")
+    print(f"   hit@1 {report.hit_at_1:.2f}  -> the #1 result was correct"
+          f" {report.hit_at_1:.0%} of the time")
+    print(f"   hit@{report.k} {report.hit_at_k:.2f}  -> the right incident was in the"
+          f" top {report.k} {report.hit_at_k:.0%} of the time")
+    print(f"   MRR   {report.mrr:.2f}  -> average position of the right answer"
+          " (1.00 = always first)\n")
     if baseline is not None:
-        print(f"  keyword baseline : hit@1 {baseline.hit_at_1:.2f}   "
-              f"hit@{baseline.k} {baseline.hit_at_k:.2f}   MRR {baseline.mrr:.2f}")
-        print(f"  semantic         : hit@1 {report.hit_at_1:.2f}   "
-              f"hit@{report.k} {report.hit_at_k:.2f}   MRR {report.mrr:.2f}")
-        print(f"  delta            : hit@1 {report.hit_at_1 - baseline.hit_at_1:+.2f}   "
+        print(" VS KEYWORD SEARCH (what plain text-matching would score)")
+        print(f"   keyword search  : hit@1 {baseline.hit_at_1:.2f}   MRR {baseline.mrr:.2f}")
+        print(f"   this system     : hit@1 {report.hit_at_1:.2f}   MRR {report.mrr:.2f}")
+        print(f"   improvement     : hit@1 {report.hit_at_1 - baseline.hit_at_1:+.2f}   "
               f"MRR {report.mrr - baseline.mrr:+.2f}\n")
+    print(" PER-QUESTION RESULTS ([OK] = right incident ranked #1)")
     for r in report.results:
-        mark = "OK " if r.first_relevant_rank == 1 else (
-            f"@{r.first_relevant_rank} " if r.first_relevant_rank else "MISS")
-        print(f"  [{mark}] top_score={r.top_score:.2f}  {r.query.query[:60]}")
+        mark = "OK  " if r.first_relevant_rank == 1 else (
+            f"#{r.first_relevant_rank}  " if r.first_relevant_rank else "MISS")
+        print(f"   [{mark}] {_similarity(r.top_score)}  {r.query.query[:52]}")
         if r.first_relevant_rank != 1:
-            print(f"         expected sig containing: {r.query.relevant_signature_contains!r}")
-            print(f"         got top signature:       {r.top_signature[:70]!r}")
+            print(f"          expected an incident containing:"
+                  f" {r.query.relevant_signature_contains!r}")
+            print(f"          top result was: {r.top_signature[:60]!r}")
     # Non-zero exit if quality dropped below threshold — usable as a CI gate.
     return 0 if report.hit_at_k >= args.min_hit_rate else 1
 
